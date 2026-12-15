@@ -15,6 +15,7 @@ import type {
 import {
   sanitizeHeaders,
   sanitizeQueryParams,
+  sanitizeUrl,
   safeParseBody,
 } from "../../core/utils/sanitize";
 import { parseStackTrace, getFirstAppFrame } from "../../core/utils/stack-parser";
@@ -91,7 +92,7 @@ async function buildCapturedError(
     route: extractRoute(request),
     method: request.method,
     statusCode: routeOptions?.statusCode ?? 500,
-    url: request.url,
+    url: sanitizeUrl(request.url, client, config.captureQueryParams),
     environment: config.environment,
     projectId: config.projectId,
     sdkVersion: SDK_VERSION,

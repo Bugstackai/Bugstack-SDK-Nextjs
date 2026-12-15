@@ -8,7 +8,7 @@ import type { Request, Response, NextFunction, ErrorRequestHandler } from "expre
 import { ErrorCaptureClient } from "../../core/client";
 import type { ErrorCaptureConfig, CapturedError } from "../../core/types";
 import { parseStackTrace, getFirstAppFrame } from "../../core/utils/stack-parser";
-import { sanitizeObject, truncateBody } from "../../core/utils/sanitize";
+import { sanitizeObject, sanitizeUrl, stripQuery, truncateBody } from "../../core/utils/sanitize";
 import { SDK_VERSION } from "../../core/sdk-version";
 import { markErrorReported } from "../../core/logged-errors";
 
@@ -126,10 +126,10 @@ function buildCapturedError(
     stack: error.stack,
     stackFrames,
     timestamp: new Date().toISOString(),
-    route: req.route?.path || req.path || req.url,
+    route: req.route?.path || req.path || stripQuery(req.url),
     method: req.method,
     statusCode: 500,
-    url: req.originalUrl || req.url,
+    url: sanitizeUrl(req.originalUrl || req.url, client, config.captureQueryParams),
     environment: config.environment,
     projectId: config.projectId,
     sdkVersion: SDK_VERSION,
