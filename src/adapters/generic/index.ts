@@ -10,6 +10,7 @@ import type { ErrorCaptureConfig, CapturedError } from "../../core/types";
 import { parseStackTrace, getFirstAppFrame } from "../../core/utils/stack-parser";
 import { SDK_VERSION } from "../../core/sdk-version";
 import { markErrorReported } from "../../core/logged-errors";
+import { sanitizeUrl, stripQuery } from "../../core/utils/sanitize";
 
 /**
  * Generate a unique error ID
@@ -73,11 +74,21 @@ function buildCapturedError(
     };
   }
 
-  // Merge additional metadata
+  // Merge additional metadata. A request's `route` or `url` passed here
+  // (the install snippet passes `route: req.url`) is cut to its path, or has
+  // its query values redacted, the same as the framework adapters do.
   if (metadata) {
+    const safe: Record<string, unknown> = { ...metadata };
+    for (const key of Object.keys(safe)) {
+      const value = safe[key];
+      if (typeof value !== "string") continue;
+      const lower = key.toLowerCase();
+      if (lower === "route" || lower === "path") safe[key] = stripQuery(value);
+      else if (lower === "url") safe[key] = sanitizeUrl(value, client, config.captureQueryParams);
+    }
     capturedError.metadata = {
       ...capturedError.metadata,
-      ...metadata,
+      ...safe,
     };
   }
 

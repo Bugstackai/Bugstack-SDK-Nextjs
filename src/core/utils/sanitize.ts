@@ -68,6 +68,61 @@ export function sanitizeQueryParams(
 }
 
 /**
+ * Redact a request URL before it is sent.
+ *
+ * The URL carries the same query values that `sanitizeQueryParams` redacts,
+ * so it gets the same treatment: a query value whose key matches the
+ * client's redact fields becomes `[REDACTED]`, and when query capture is off
+ * (`keepQueryValues` false) every query value does. Credentials in the URL
+ * (`user:pass@`) and the fragment are dropped. Keys and the path are kept,
+ * so the URL still says which request failed. A relative URL stays relative.
+ * A URL that cannot be parsed is cut at its query.
+ */
+export function sanitizeUrl(
+  raw: string,
+  client?: ErrorCaptureClient | null,
+  keepQueryValues = true
+): string {
+  if (typeof raw !== "string" || raw.length === 0) return raw;
+  const base = "http://relative.invalid";
+  let parsed: URL;
+  try {
+    parsed = new URL(raw, base);
+  } catch {
+    return stripQuery(raw);
+  }
+  const relative = parsed.origin === base && !raw.startsWith(base);
+  const head = relative
+    ? parsed.pathname
+    : `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+  const search = parsed.search.startsWith("?") ? parsed.search.slice(1) : "";
+  if (search.length === 0) return head;
+  const pairs = search.split("&").map((pair) => {
+    const eq = pair.indexOf("=");
+    const rawKey = eq === -1 ? pair : pair.slice(0, eq);
+    if (eq === -1) return rawKey;
+    let key = rawKey;
+    try {
+      key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+    } catch {
+      // A malformed escape keeps the raw key for the redact check.
+    }
+    const redact = !keepQueryValues || client?.shouldRedact(key) === true;
+    return redact ? `${rawKey}=${REDACT_PLACEHOLDER}` : pair;
+  });
+  return `${head}?${pairs.join("&")}`;
+}
+
+/**
+ * A request path with its query string and fragment removed.
+ */
+export function stripQuery(raw: string): string {
+  if (typeof raw !== "string") return raw;
+  const cut = raw.search(/[?#]/);
+  return cut === -1 ? raw : raw.slice(0, cut);
+}
+
+/**
  * Recursively sanitize an object by redacting sensitive fields
  */
 export function sanitizeObject(
