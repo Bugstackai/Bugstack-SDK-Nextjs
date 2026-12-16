@@ -43,6 +43,14 @@ export interface ErrorCaptureConfig {
   enabled?: boolean;
 
   /**
+   * Send one check-in when the SDK starts on a server, so Bugstack's setup
+   * shows the app as connected before any error happens. It never becomes
+   * an incident. Off under NODE_ENV=test.
+   * @default true
+   */
+  sendHello?: boolean;
+
+  /**
    * Whether to capture request body in error reports
    * @default true
    */

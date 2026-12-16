@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **One check-in when the SDK starts on a server** (`sendHello`, on by
+  default, off under `NODE_ENV=test` and in browsers). Bugstack's setup shows
+  the app as connected as soon as it is deployed, instead of waiting for the
+  first real error. It is a canary: Bugstack records that it arrived and
+  nothing else, so it never becomes an incident. Sent once per key per
+  process. Turn it off with `sendHello: false`.
+
 ### Fixed
 - **A missing or rejected API key is no longer silent.** `init` warns when
   `BUGSTACK_API_KEY` is unset (it used to send the literal header

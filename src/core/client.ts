@@ -16,6 +16,7 @@ import {
 } from "./logged-errors";
 
 import { SDK_VERSION } from "./sdk-version";
+import { helloPayload, shouldSayHello } from "./hello";
 const DEFAULT_ENDPOINT = "https://dashboard.bugstack.ai/api/ingest/sdk";
 const DEFAULT_TIMEOUT = 5000;
 const DEFAULT_MAX_BODY_SIZE = 10000;
@@ -131,6 +132,19 @@ export class ErrorCaptureClient {
         report: (error) => this.reportError(error),
       };
       attachLoggedErrorSink(this.loggedErrorSink);
+    }
+
+    // One canary at startup, on servers only, once per key per process:
+    // Bugstack's setup turns green on deploy instead of waiting for the
+    // first real error (./hello.ts).
+    if (
+      this.config.enabled &&
+      (config.sendHello ?? process.env.NODE_ENV !== "test") &&
+      typeof window === "undefined" &&
+      usableApiKey(this.config.apiKey) &&
+      shouldSayHello(this.config.apiKey)
+    ) {
+      void this.sayHello();
     }
 
     this.log("BugStack client initialized", {
@@ -318,6 +332,33 @@ export class ErrorCaptureClient {
         this.logError("Failed to send error:", err);
       }
       return false;
+    }
+  }
+
+  /** The startup hello. Never throws; a rejected key is said once, as for events. */
+  private async sayHello(): Promise<void> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.config.timeout);
+      const response = await fetch(this.config.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-BugStack-API-Key": this.config.apiKey,
+          "X-BugStack-SDK-Version": SDK_VERSION,
+        },
+        body: JSON.stringify(helloPayload(this.config.apiKey)),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if ((response.status === 401 || response.status === 403) && !this.keyRejected) {
+        console.warn(
+          `[BugStack] Bugstack rejected the API key (HTTP ${response.status}). Check that BUGSTACK_API_KEY matches the key on your Bugstack project page.`,
+        );
+        this.keyRejected = true;
+      }
+    } catch (err) {
+      this.logError("Could not reach Bugstack at startup:", err);
     }
   }
 
