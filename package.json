@@ -1,6 +1,6 @@
 {
   "name": "bugstack-sdk",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "The Bugstack SDK for Node.js and the browser. Reports uncaught and caught-and-logged server errors from Next.js, Express and any Node process, and, from the browser, errors, failed requests and opt-in frustration signals (rage, dead and error clicks, abandoned forms) to Bugstack, autonomous software maintenance.",
   "author": "",
   "license": "MIT",

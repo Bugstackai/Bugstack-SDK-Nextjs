@@ -3,7 +3,20 @@
 All notable changes to `bugstack-sdk` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [2.4.0] — unreleased
+## [2.4.1] — 2026-12-16
+
+### Fixed
+- **Request URLs no longer carry secret query values.** The Next.js and
+  Express adapters sent `url` exactly as requested, so a value that
+  `queryParams` redacts (`?token=...`) still reached Bugstack inside `url`.
+  `url` now gets the same redaction: values whose key is on the redact list
+  become `[REDACTED]`, every value does when `captureQueryParams` is off,
+  and credentials and the fragment are dropped. Express's `route` fallback
+  is the path, never the raw `req.url`. With the generic adapter, a
+  `route` or `path` passed to `captureError` is cut to its path and a `url`
+  is redacted the same way (the install snippet passes `route: req.url`).
+
+## [2.4.0] — 2026-11-23
 
 ### Added
 - **Browser capture: `bugstack-sdk/browser`.** A dependency-free entry for
@@ -29,17 +42,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - `npm run build` cleans `dist` once before tsup (two build configs now).
-
-### Fixed
-- **Request URLs no longer carry secret query values.** The Next.js and
-  Express adapters sent `url` exactly as requested, so a value that
-  `queryParams` redacts (`?token=...`) still reached Bugstack inside `url`.
-  `url` now gets the same redaction: values whose key is on the redact list
-  become `[REDACTED]`, every value does when `captureQueryParams` is off,
-  and credentials and the fragment are dropped. Express's `route` fallback
-  is the path, never the raw `req.url`. With the generic adapter, a
-  `route` or `path` passed to `captureError` is cut to its path and a `url`
-  is redacted the same way (the install snippet passes `route: req.url`).
 
 ## [2.3.0] — 2026-11-23
 
