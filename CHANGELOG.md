@@ -3,6 +3,18 @@
 All notable changes to `bugstack-sdk` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- **A missing or rejected API key is no longer silent.** `init` warns when
+  `BUGSTACK_API_KEY` is unset (it used to send the literal header
+  `undefined`), and a 401 or 403 from ingest is logged once, whatever
+  `debug` is set to. A rejected key stops further sends instead of retrying
+  each error five times.
+- **`installGlobalHandlers()` no longer hides crashes.** It prints the error
+  the way Node does before reporting it, and a failed report no longer
+  leaves a crashed process hanging instead of exiting.
+
 ## [2.4.0] — unreleased
 
 ### Added
