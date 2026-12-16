@@ -55,6 +55,8 @@ export class ErrorCaptureClient {
   private deduplicator: ErrorDeduplicator;
   private retryQueue: RetryQueue;
   private loggedErrorSink: LoggedErrorSink | null = null;
+  /** Set once ingest refuses the key (401/403): the key will not start working mid-process. */
+  private keyRejected = false;
 
   constructor(config: ErrorCaptureConfig) {
     const isProduction = process.env.NODE_ENV === "production";
@@ -95,6 +97,14 @@ export class ErrorCaptureClient {
         ),
       captureConsoleErrors: resolveLoggedErrorOptions(config.captureConsoleErrors),
     };
+
+    // Said whatever `debug` is: an unset key is the most common reason a new
+    // install sends nothing, and production logs nothing otherwise.
+    if (this.config.enabled && !usableApiKey(this.config.apiKey)) {
+      console.warn(
+        "[BugStack] No API key: BUGSTACK_API_KEY is not set, so Bugstack will reject every error. Set it where your app runs and redeploy.",
+      );
+    }
 
     // Initialize deduplicator
     this.deduplicator = new ErrorDeduplicator(this.config.deduplicationWindow);
@@ -259,6 +269,8 @@ export class ErrorCaptureClient {
       sourceContext,
     };
 
+    if (this.keyRejected) return true;
+
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(
@@ -278,6 +290,17 @@ export class ErrorCaptureClient {
       });
 
       clearTimeout(timeoutId);
+
+      if (response.status === 401 || response.status === 403) {
+        if (!this.keyRejected) {
+          console.warn(
+            `[BugStack] Bugstack rejected the API key (HTTP ${response.status}). Check that BUGSTACK_API_KEY matches the key on your Bugstack project page.`,
+          );
+        }
+        this.keyRejected = true;
+        // Handled, not sent: a retry would be refused the same way.
+        return true;
+      }
 
       if (!response.ok) {
         this.logError(
@@ -448,4 +471,12 @@ function deriveChunkErrorsEndpoint(captureEndpoint: string): string {
     return captureEndpoint.replace(/\/capture/, "/chunk-errors");
   }
   return captureEndpoint.replace(/\/?$/, "/chunk-errors");
+}
+
+/** An API key that can be sent: a missing env var reaches here as undefined,
+ *  "" or, through string templates, the literal "undefined". */
+export function usableApiKey(key: unknown): boolean {
+  if (typeof key !== "string") return false;
+  const k = key.trim();
+  return k !== "" && k !== "undefined" && k !== "null";
 }

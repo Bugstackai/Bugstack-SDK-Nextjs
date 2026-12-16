@@ -238,17 +238,26 @@ export function wrapFunction<T extends (...args: any[]) => any>(
  */
 export function installGlobalHandlers(): void {
   // Capture uncaught exceptions
+  // A listener replaces Node's own handling, which prints the error. Print
+  // it here too, so installing Bugstack never hides a crash from the
+  // developer's terminal or their host's logs.
   process.on("uncaughtException", (error) => {
-    captureError(error, { type: "uncaughtException" }).then(() => {
-      // Give time for error to be sent before exiting
-      setTimeout(() => {
-        process.exit(1);
-      }, 1000);
-    });
+    console.error(error);
+    captureError(error, { type: "uncaughtException" })
+      .catch(() => {
+        // Capture failed: still exit below, never hang a crashed process
+      })
+      .finally(() => {
+        // Give time for error to be sent before exiting
+        setTimeout(() => {
+          process.exit(1);
+        }, 1000);
+      });
   });
 
   // Capture unhandled promise rejections
   process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled promise rejection:", reason);
     const error = reason instanceof Error ? reason : new Error(String(reason));
     captureError(error, { type: "unhandledRejection" }).catch(() => {
       // Ignore capture failures
